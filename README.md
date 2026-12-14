@@ -11,7 +11,7 @@ dotted path. No dependencies.
 
 ```toml
 [dependencies]
-"github.com/martian56/raven-toml" = "v0.5.0"
+"github.com/martian56/raven-toml" = "v0.6.0"
 ```
 
 ## Usage

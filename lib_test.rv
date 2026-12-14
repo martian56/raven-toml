@@ -120,3 +120,11 @@ fun test_escaped_quote_before_comment() {
     let t = parse("s = \"a\\\"b\" # note\n").unwrap()
     assert_eq_str(t.get_string_or("s", ""), "a\"b")
 }
+
+fun test_non_ascii_text() {
+    let t = toml("[名前]\ntitle = \"日本語 # = ok\" # note\nlist = [\"é\", \"ü, x\"]\n")
+    assert_eq_str(t.get_string_or("名前.title", ""), "日本語 # = ok")
+    let xs = t.get_strings("名前.list")
+    assert_eq_int(xs.len(), 2)
+    assert_eq_str(xs[1], "ü, x")
+}
