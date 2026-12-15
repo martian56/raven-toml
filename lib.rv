@@ -240,7 +240,7 @@ fun parse(text: str) -> Result[Toml, TomlError] {
     let lines = text.lines()
     var i = 0
     while i < lines.len() {
-        let line = _strip_comment(lines[i]).trim()
+        let line = _trim(_strip_comment(lines[i]))
         let lineno = i + 1
         if line == "" {
             i += 1
@@ -248,7 +248,7 @@ fun parse(text: str) -> Result[Toml, TomlError] {
             if not line.ends_with("]]") {
                 return Err(TomlError.new(lineno, "malformed array-of-tables header"))
             }
-            let name = line.substring(2, line.length() - 2).trim()
+            let name = _trim(line.substring(2, line.length() - 2))
             let n = counts.get(name).unwrap_or(0)
             counts.set(name, n + 1)
             current = "${name}.${n}"
@@ -257,14 +257,14 @@ fun parse(text: str) -> Result[Toml, TomlError] {
             if not line.ends_with("]") {
                 return Err(TomlError.new(lineno, "malformed table header"))
             }
-            current = line.substring(1, line.length() - 1).trim()
+            current = _trim(line.substring(1, line.length() - 1))
             i += 1
         } else {
             let eq = _key_end(line)
             if eq < 0 {
                 return Err(TomlError.new(lineno, "expected key = value"))
             }
-            let key = _unquote_key(line.substring(0, eq).trim())
+            let key = _unquote_key(_trim(line.substring(0, eq)))
             if key == "" {
                 return Err(TomlError.new(lineno, "empty key"))
             }
@@ -319,7 +319,7 @@ fun _unquote_key(key: str) -> str {
 }
 
 fun _parse_value(s: str, lineno: int) -> Result[Value, TomlError] {
-    let t = s.trim()
+    let t = _trim(s)
     if t == "" {
         return Err(TomlError.new(lineno, "missing value"))
     }
@@ -335,6 +335,11 @@ fun _parse_value(s: str, lineno: int) -> Result[Value, TomlError] {
     }
     if first == "[" {
         return _parse_array(t, lineno)
+    }
+    // parse_int and parse_float skip Unicode spaces such as U+00A0, which
+    // TOML does not allow around a number.
+    if not t.is_ascii() {
+        return Err(TomlError.new(lineno, "unrecognized value (strings need quotes)"))
     }
     match t.parse_int() {
         case Some(n) {
@@ -375,7 +380,7 @@ fun _parse_array(t: str, lineno: int) -> Result[Value, TomlError] {
     if not t.ends_with("]") {
         return Err(TomlError.new(lineno, "unterminated array"))
     }
-    let inner = t.substring(1, t.length() - 1).trim()
+    let inner = _trim(t.substring(1, t.length() - 1))
     let items: list[Value] = []
     if inner == "" {
         return Ok(Value.Array(items))
@@ -419,7 +424,7 @@ fun _split_commas(s: str) -> list[str] {
         }
         i += 1
     }
-    if cur.trim() != "" {
+    if _trim(cur) != "" {
         out.push(cur)
     }
     return out
@@ -459,4 +464,21 @@ fun _unescape(c: str) -> str {
         return "\\"
     }
     return "\\".concat(c)
+}
+
+// TOML whitespace is ASCII; U+00A0 and other Unicode spaces are not trimmed.
+fun _trim(s: str) -> str {
+    var a = 0
+    var b = s.byte_len()
+    while a < b and _is_ws(s.byte_at(a)) {
+        a += 1
+    }
+    while b > a and _is_ws(s.byte_at(b - 1)) {
+        b -= 1
+    }
+    return s.byte_slice(a, b)
+}
+
+fun _is_ws(b: int) -> bool {
+    return b == 32 or (b >= 9 and b <= 13)
 }
