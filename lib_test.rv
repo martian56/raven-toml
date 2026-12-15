@@ -128,3 +128,7 @@ fun test_non_ascii_text() {
     assert_eq_int(xs.len(), 2)
     assert_eq_str(xs[1], "ü, x")
 }
+
+fun test_no_break_space_is_not_toml_whitespace() {
+    assert_true(parse("port = 8080\u{a0}\n").is_err())
+}
